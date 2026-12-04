@@ -1,0 +1,35 @@
+# AI School Week 9: automated checks on every pull request.
+# Green check = safe to test the preview. Red X = do not merge.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install
+        run: npm install --no-audit --no-fund
+
+      - name: App builds
+        run: npm run build
+
+      - name: Server files have no syntax errors
+        run: for f in api/*.js; do node --check "$f"; done
+
+      - name: No secret keys in the code
+        run: |
+          if grep -rnE "sk_live_[A-Za-z0-9]{10,}|service_role\"[^,]*eyJ|re_[A-Za-z0-9]{20,}" --include=*.js --include=*.jsx --include=*.html src api index.html; then
+            echo "A secret key was found in the code. Move it to a Vercel environment variable."
+            exit 1
+          fi
